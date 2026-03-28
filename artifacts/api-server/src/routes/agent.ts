@@ -6,12 +6,15 @@ import {
   agentTasksTable,
   agentStepsTable,
   agentArtifactsTable,
+  orchestrationsTable,
+  subAgentRunsTable,
 } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { z } from "zod";
 import { createDefaultRegistry } from "../agent/tools/registry.js";
 import { MemoryManager } from "../agent/memory/manager.js";
 import { runAgent } from "../agent/executor/runner.js";
+import { orchestrate } from "../agent/executor/orchestrator.js";
 
 const router: IRouter = Router();
 
@@ -304,6 +307,151 @@ router.get("/tools", (_req: Request, res: Response) => {
     parameters: t.parameters,
   }));
   res.json({ tools, count: tools.length });
+});
+
+const OrchestrationBody = z.object({
+  sessionId: z.string().uuid(),
+  goal: z.string().min(1).max(20000),
+  maxAgents: z.number().int().min(1).max(6).optional(),
+});
+
+router.post("/orchestrate", async (req: Request, res: Response) => {
+  const parsed = OrchestrationBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request", details: parsed.error });
+    return;
+  }
+
+  const { sessionId, goal, maxAgents = 4 } = parsed.data;
+
+  const sessionRows = await db
+    .select()
+    .from(agentSessionsTable)
+    .where(eq(agentSessionsTable.sessionId, sessionId))
+    .limit(1);
+
+  if (!sessionRows.length) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  const orchestrationId = randomUUID();
+
+  const [orch] = await db
+    .insert(orchestrationsTable)
+    .values({
+      orchestrationId,
+      sessionId,
+      parentGoal: goal,
+      status: "decomposing",
+    })
+    .returning();
+
+  res.json({
+    orchestrationId,
+    sessionId,
+    goal,
+    status: "started",
+    message: "Orchestration started. Use GET /orchestrations/:id to poll results.",
+    orch,
+  });
+
+  orchestrate(orchestrationId, sessionId, goal, maxAgents).catch((err: unknown) => {
+    console.error("Orchestration failed:", err);
+  });
+});
+
+router.post("/orchestrate/sync", async (req: Request, res: Response) => {
+  const parsed = OrchestrationBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request", details: parsed.error });
+    return;
+  }
+
+  const { sessionId, goal, maxAgents = 4 } = parsed.data;
+
+  const sessionRows = await db
+    .select()
+    .from(agentSessionsTable)
+    .where(eq(agentSessionsTable.sessionId, sessionId))
+    .limit(1);
+
+  if (!sessionRows.length) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  const orchestrationId = randomUUID();
+
+  await db.insert(orchestrationsTable).values({
+    orchestrationId,
+    sessionId,
+    parentGoal: goal,
+    status: "decomposing",
+  });
+
+  try {
+    const result = await orchestrate(orchestrationId, sessionId, goal, maxAgents);
+    res.json({
+      success: true,
+      orchestrationId: result.orchestrationId,
+      goal: result.goal,
+      strategy: result.strategy,
+      subAgentCount: result.subAgentCount,
+      finalAnswer: result.finalAnswer,
+      executionTimeMs: result.executionTimeMs,
+      totalTokensUsed: result.totalTokensUsed,
+      subResults: result.subResults.map((r) => ({
+        specialization: r.specialization,
+        subGoal: r.subGoal,
+        success: r.success,
+        stepsCount: r.steps.length,
+        artifactsCount: r.artifacts.length,
+        resultPreview: r.result.substring(0, 500),
+      })),
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    res.status(500).json({ error: "Orchestration failed", details: msg });
+  }
+});
+
+router.get("/orchestrations", async (_req: Request, res: Response) => {
+  const orchestrations = await db
+    .select()
+    .from(orchestrationsTable)
+    .orderBy(desc(orchestrationsTable.createdAt))
+    .limit(50);
+  res.json({ orchestrations });
+});
+
+router.get("/orchestrations/:id", async (req: Request, res: Response) => {
+  const [orchestration] = await db
+    .select()
+    .from(orchestrationsTable)
+    .where(eq(orchestrationsTable.orchestrationId, req.params["id"] ?? ""))
+    .limit(1);
+
+  if (!orchestration) {
+    res.status(404).json({ error: "Orchestration not found" });
+    return;
+  }
+
+  const subAgents = await db
+    .select()
+    .from(subAgentRunsTable)
+    .where(eq(subAgentRunsTable.orchestrationId, req.params["id"] ?? ""))
+    .orderBy(subAgentRunsTable.subTaskIndex);
+
+  res.json({
+    orchestration,
+    subAgents,
+    progress: {
+      total: orchestration.totalSubAgents ?? 0,
+      completed: orchestration.completedSubAgents ?? 0,
+      status: orchestration.status,
+    },
+  });
 });
 
 function getContentType(artifactType: string): string {

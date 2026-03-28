@@ -17,6 +17,7 @@ import { diagramGeneratorTool } from "./diagram-generator.js";
 import { documentWriterTool } from "./document-writer.js";
 import { codeDebuggerTool } from "./code-debugger.js";
 import { memoryStoreTool, memorySearchTool } from "./memory-search.js";
+import { spawnAgentsTool } from "./spawn-agents.js";
 
 export class ToolRegistry {
   private tools: Map<string, ToolDefinition> = new Map();
@@ -102,6 +103,7 @@ export function createDefaultRegistry(): ToolRegistry {
   registry.register(documentWriterTool);
   registry.register(memoryStoreTool);
   registry.register(memorySearchTool);
+  registry.register(spawnAgentsTool);
 
   return registry;
 }
