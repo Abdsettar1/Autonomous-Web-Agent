@@ -2,7 +2,7 @@
 
 ## Overview
 
-Zanix is an advanced autonomous AI agent (similar to Manus) capable of completing complex tasks by reasoning step-by-step and using a set of powerful tools. Built on a pnpm monorepo with TypeScript.
+Zanix is the world's most powerful autonomous AI agent (comparable to Manus and beyond). Completes complex tasks by reasoning step-by-step using 20 professional tools. Built on a pnpm monorepo with TypeScript.
 
 ## Stack
 
@@ -13,7 +13,7 @@ Zanix is an advanced autonomous AI agent (similar to Manus) capable of completin
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod, `drizzle-zod`
-- **AI**: OpenAI via Replit AI Integrations (gpt-5.2 for agent, gpt-5-mini for planning/summarization)
+- **AI**: OpenAI via Replit AI Integrations (gpt-5.2 for all agent tasks)
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (ESM bundle)
 
@@ -22,81 +22,107 @@ Zanix is an advanced autonomous AI agent (similar to Manus) capable of completin
 ```text
 artifacts-monorepo/
 ├── artifacts/
-│   └── api-server/                 # Express API server - main agent backend
-│       └── src/
-│           ├── agent/              # Core agent infrastructure
-│           │   ├── tools/          # Tool implementations (10 tools)
-│           │   │   ├── registry.ts         # Tool registry & OpenAI format conversion
-│           │   │   ├── web-search.ts       # DuckDuckGo web search
-│           │   │   ├── browse-web.ts       # URL content extraction
-│           │   │   ├── code-writer.ts      # AI code generation
-│           │   │   ├── website-builder.ts  # Complete website generation
-│           │   │   ├── text-summarizer.ts  # Text summarization
-│           │   │   ├── file-manager.ts     # Artifact persistence
-│           │   │   ├── calculator.ts       # Safe math evaluation
-│           │   │   ├── data-analyzer.ts    # Data analysis & insights
-│           │   │   └── translator.ts       # Multi-language translation
-│           │   ├── executor/
-│           │   │   ├── runner.ts           # Main agent execution loop (ReAct pattern)
-│           │   │   └── planner.ts          # Task planning
-│           │   └── memory/
-│           │       └── manager.ts          # Session memory persistence
-│           └── routes/
-│               ├── health.ts       # Health check
-│               └── agent.ts        # All agent API endpoints
+│   └── api-server/src/
+│       ├── agent/
+│       │   ├── tools/              # 20 Professional Tools
+│       │   │   ├── registry.ts             # Tool registry (20 tools)
+│       │   │   ├── web-search.ts           # DuckDuckGo web search
+│       │   │   ├── browse-web.ts           # URL content extraction
+│       │   │   ├── code-writer.ts          # AI code generation
+│       │   │   ├── code-executor.ts        # Run JS/Python code
+│       │   │   ├── code-debugger.ts        # Debug & fix code
+│       │   │   ├── website-builder.ts      # Complete website builder
+│       │   │   ├── text-summarizer.ts      # Multi-format summarizer
+│       │   │   ├── file-manager.ts         # Artifact persistence
+│       │   │   ├── calculator.ts           # Safe math evaluation
+│       │   │   ├── data-analyzer.ts        # AI data analysis
+│       │   │   ├── translator.ts           # Multi-language translation
+│       │   │   ├── http-client.ts          # Generic HTTP API caller
+│       │   │   ├── realtime-data.ts        # Weather / exchange rates / crypto
+│       │   │   ├── image-analyzer.ts       # AI vision (OCR + analysis)
+│       │   │   ├── structured-data.ts      # CSV/JSON processing
+│       │   │   ├── diagram-generator.ts    # Mermaid, Chart.js, SVG
+│       │   │   ├── document-writer.ts      # Reports, articles, proposals
+│       │   │   └── memory-search.ts        # Store & search session memory
+│       │   ├── executor/
+│       │   │   ├── runner.ts               # ReAct execution loop (20 iterations)
+│       │   │   └── planner.ts              # Task planning
+│       │   └── memory/
+│       │       └── manager.ts              # Session memory persistence
+│       └── routes/
+│           ├── health.ts
+│           └── agent.ts                    # All agent API endpoints
 ├── lib/
-│   ├── api-spec/openapi.yaml       # Full OpenAPI 3.1 spec with agent endpoints
-│   ├── api-client-react/           # Generated React Query hooks
-│   ├── api-zod/                    # Generated Zod schemas
-│   └── db/src/schema/agent.ts      # Agent DB schema (sessions, tasks, steps, memory, artifacts)
+│   ├── api-spec/openapi.yaml               # Full OpenAPI 3.1 spec
+│   ├── api-client-react/                   # Generated React Query hooks
+│   ├── api-zod/                            # Generated Zod schemas
+│   └── db/src/schema/agent.ts              # Full agent DB schema
 └── scripts/
 ```
 
-## Agent Architecture
+## All 20 Tools
 
-### Execution Model (ReAct Pattern)
-The agent uses the ReAct (Reason + Act) pattern:
-1. Receives a goal
-2. Thinks about what to do
-3. Calls a tool
-4. Observes the result
-5. Repeats until the goal is achieved (max 15 iterations)
+### Web & Research
+1. `web_search` — DuckDuckGo web search
+2. `browse_web` — URL content extraction (OCR-ready)
+3. `http_request` — Call any HTTP API (GET/POST/PUT/DELETE + custom headers)
 
-### Database Schema
-- `agent_sessions` — conversation sessions
-- `agent_tasks` — tasks with goals and status
-- `agent_steps` — detailed execution steps with tool inputs/outputs
-- `agent_memory` — persistent key-value memory per session
-- `agent_artifacts` — saved files/code/websites generated
+### Code
+4. `write_code` — AI code generation in any language
+5. `execute_code` — Execute JavaScript (vm sandbox) or Python (child_process)
+6. `debug_code` — Analyze and fix bugs, security issues, code smells
 
-### Available Tools (10 total)
-1. `web_search` — DuckDuckGo search
-2. `browse_web` — URL content extraction
-3. `write_code` — AI code generation (any language)
-4. `build_website` — Complete website builder (HTML/CSS/JS)
-5. `summarize_text` — Multi-format text summarization
-6. `save_file` — Persist artifacts to database
-7. `list_files` — List task artifacts
-8. `calculate` — Safe math evaluation
-9. `analyze_data` — Data analysis & insights
-10. `translate` — Multi-language translation
+### Build
+7. `build_website` — Complete website builder (HTML/CSS/JS)
+8. `generate_diagram` — Mermaid (flowchart, sequence, mindmap, gantt, ER, pie, class), Chart.js, SVG
+9. `write_document` — Reports, articles, proposals, emails, tutorials, press releases
+
+### Data & Analysis
+10. `calculate` — Safe math evaluation
+11. `analyze_data` — AI-powered data analysis and insights
+12. `process_data` — CSV/JSON parsing: summary, filter, group_by operations
+13. `analyze_image` — AI vision: describe images, extract text (OCR), analyze charts
+
+### Content
+14. `summarize_text` — Multi-format text summarization (bullets, paragraph, structured)
+15. `translate` — Multi-language translation (Arabic, English, French, Spanish, etc.)
+
+### Real-time Data
+16. `get_realtime_data` — Live weather (any city), exchange rates, cryptocurrency prices
+
+### Memory & Storage
+17. `save_file` — Persist artifacts (code, HTML, documents) to database
+18. `list_files` — List task artifacts
+19. `store_memory` — Store facts/results in persistent session memory
+20. `search_memory` — Semantic search through session memory
 
 ## API Endpoints
 
-### Sessions
-- `POST /api/agent/sessions` — Create session
-- `GET /api/agent/sessions` — List sessions
-- `GET /api/agent/sessions/:id` — Get session with tasks
+```
+POST /api/agent/run                    # Create + run task (recommended)
+POST /api/agent/sessions               # Create session
+GET  /api/agent/sessions               # List sessions
+GET  /api/agent/sessions/:id           # Get session + tasks
+POST /api/agent/tasks                  # Create task
+POST /api/agent/tasks/:id/run          # Run existing task
+GET  /api/agent/tasks/:id              # Get task + steps + artifacts
+GET  /api/agent/tasks/:id/artifacts    # List artifacts
+GET  /api/agent/tools                  # List all tools (20)
+GET  /api/healthz                      # Health check
+```
 
-### Tasks
-- `POST /api/agent/tasks` — Create task
-- `POST /api/agent/tasks/:id/run` — Run existing task
-- `GET /api/agent/tasks/:id` — Get task details + steps + artifacts
-- `GET /api/agent/tasks/:id/artifacts` — List artifacts
+## Example Usage
 
-### Execution
-- `POST /api/agent/run` — Create + run task in one call (recommended)
-- `GET /api/agent/tools` — List available tools
+```bash
+# Create session
+curl -X POST /api/agent/sessions -d '{"title":"My Session"}'
+
+# Run agent task
+curl -X POST /api/agent/run -d '{
+  "sessionId": "...",
+  "goal": "Search for the latest AI news and write a summary report in Arabic"
+}'
+```
 
 ## Environment Variables
 
@@ -109,5 +135,5 @@ The agent uses the ReAct (Reason + Act) pattern:
 - `pnpm --filter @workspace/api-server run dev` — Start dev server
 - `pnpm --filter @workspace/api-server run build` — Production build
 - `pnpm --filter @workspace/db run push` — Push DB schema
-- `pnpm --filter @workspace/api-spec run codegen` — Regenerate API client/zod
+- `pnpm --filter @workspace/api-spec run codegen` — Regenerate client/zod
 - `pnpm run typecheck` — Full typecheck

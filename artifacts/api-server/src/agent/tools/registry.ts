@@ -8,6 +8,15 @@ import { saveFileTool, listFilesTool } from "./file-manager.js";
 import { calculatorTool } from "./calculator.js";
 import { dataAnalyzerTool } from "./data-analyzer.js";
 import { translatorTool } from "./translator.js";
+import { codeExecutorTool } from "./code-executor.js";
+import { httpClientTool } from "./http-client.js";
+import { realtimeDataTool } from "./realtime-data.js";
+import { imageAnalyzerTool } from "./image-analyzer.js";
+import { structuredDataTool } from "./structured-data.js";
+import { diagramGeneratorTool } from "./diagram-generator.js";
+import { documentWriterTool } from "./document-writer.js";
+import { codeDebuggerTool } from "./code-debugger.js";
+import { memoryStoreTool, memorySearchTool } from "./memory-search.js";
 
 export class ToolRegistry {
   private tools: Map<string, ToolDefinition> = new Map();
@@ -76,6 +85,8 @@ export function createDefaultRegistry(): ToolRegistry {
   registry.register(webSearchTool);
   registry.register(browseWebTool);
   registry.register(codeWriterTool);
+  registry.register(codeExecutorTool);
+  registry.register(codeDebuggerTool);
   registry.register(websiteBuilderTool);
   registry.register(textSummarizerTool);
   registry.register(saveFileTool);
@@ -83,6 +94,14 @@ export function createDefaultRegistry(): ToolRegistry {
   registry.register(calculatorTool);
   registry.register(dataAnalyzerTool);
   registry.register(translatorTool);
+  registry.register(httpClientTool);
+  registry.register(realtimeDataTool);
+  registry.register(imageAnalyzerTool);
+  registry.register(structuredDataTool);
+  registry.register(diagramGeneratorTool);
+  registry.register(documentWriterTool);
+  registry.register(memoryStoreTool);
+  registry.register(memorySearchTool);
 
   return registry;
 }

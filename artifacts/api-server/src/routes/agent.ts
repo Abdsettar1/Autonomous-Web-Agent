@@ -134,6 +134,7 @@ router.post("/tasks/:taskId/run", async (req: Request, res: Response) => {
   try {
     const result = await runAgent(
       taskId,
+      task.sessionId,
       task.goal,
       registry,
       memory,
@@ -204,7 +205,7 @@ router.post("/run", async (req: Request, res: Response) => {
   await memory.getAll();
 
   try {
-    const result = await runAgent(taskId, goal, registry, memory);
+    const result = await runAgent(taskId, sessionId, goal, registry, memory);
 
     res.json({
       success: result.success,
