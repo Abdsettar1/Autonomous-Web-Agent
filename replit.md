@@ -1,8 +1,8 @@
-# Workspace
+# Zanix AI Agent
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+Zanix is an advanced autonomous AI agent (similar to Manus) capable of completing complex tasks by reasoning step-by-step and using a set of powerful tools. Built on a pnpm monorepo with TypeScript.
 
 ## Stack
 
@@ -12,85 +12,102 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **TypeScript version**: 5.9
 - **API framework**: Express 5
 - **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
+- **Validation**: Zod, `drizzle-zod`
+- **AI**: OpenAI via Replit AI Integrations (gpt-5.2 for agent, gpt-5-mini for planning/summarization)
 - **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Build**: esbuild (ESM bundle)
 
 ## Structure
 
 ```text
 artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
-│   ├── api-spec/           # OpenAPI spec + Orval codegen config
-│   ├── api-client-react/   # Generated React Query hooks
-│   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+├── artifacts/
+│   └── api-server/                 # Express API server - main agent backend
+│       └── src/
+│           ├── agent/              # Core agent infrastructure
+│           │   ├── tools/          # Tool implementations (10 tools)
+│           │   │   ├── registry.ts         # Tool registry & OpenAI format conversion
+│           │   │   ├── web-search.ts       # DuckDuckGo web search
+│           │   │   ├── browse-web.ts       # URL content extraction
+│           │   │   ├── code-writer.ts      # AI code generation
+│           │   │   ├── website-builder.ts  # Complete website generation
+│           │   │   ├── text-summarizer.ts  # Text summarization
+│           │   │   ├── file-manager.ts     # Artifact persistence
+│           │   │   ├── calculator.ts       # Safe math evaluation
+│           │   │   ├── data-analyzer.ts    # Data analysis & insights
+│           │   │   └── translator.ts       # Multi-language translation
+│           │   ├── executor/
+│           │   │   ├── runner.ts           # Main agent execution loop (ReAct pattern)
+│           │   │   └── planner.ts          # Task planning
+│           │   └── memory/
+│           │       └── manager.ts          # Session memory persistence
+│           └── routes/
+│               ├── health.ts       # Health check
+│               └── agent.ts        # All agent API endpoints
+├── lib/
+│   ├── api-spec/openapi.yaml       # Full OpenAPI 3.1 spec with agent endpoints
+│   ├── api-client-react/           # Generated React Query hooks
+│   ├── api-zod/                    # Generated Zod schemas
+│   └── db/src/schema/agent.ts      # Agent DB schema (sessions, tasks, steps, memory, artifacts)
+└── scripts/
 ```
 
-## TypeScript & Composite Projects
+## Agent Architecture
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+### Execution Model (ReAct Pattern)
+The agent uses the ReAct (Reason + Act) pattern:
+1. Receives a goal
+2. Thinks about what to do
+3. Calls a tool
+4. Observes the result
+5. Repeats until the goal is achieved (max 15 iterations)
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+### Database Schema
+- `agent_sessions` — conversation sessions
+- `agent_tasks` — tasks with goals and status
+- `agent_steps` — detailed execution steps with tool inputs/outputs
+- `agent_memory` — persistent key-value memory per session
+- `agent_artifacts` — saved files/code/websites generated
 
-## Root Scripts
+### Available Tools (10 total)
+1. `web_search` — DuckDuckGo search
+2. `browse_web` — URL content extraction
+3. `write_code` — AI code generation (any language)
+4. `build_website` — Complete website builder (HTML/CSS/JS)
+5. `summarize_text` — Multi-format text summarization
+6. `save_file` — Persist artifacts to database
+7. `list_files` — List task artifacts
+8. `calculate` — Safe math evaluation
+9. `analyze_data` — Data analysis & insights
+10. `translate` — Multi-language translation
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+## API Endpoints
 
-## Packages
+### Sessions
+- `POST /api/agent/sessions` — Create session
+- `GET /api/agent/sessions` — List sessions
+- `GET /api/agent/sessions/:id` — Get session with tasks
 
-### `artifacts/api-server` (`@workspace/api-server`)
+### Tasks
+- `POST /api/agent/tasks` — Create task
+- `POST /api/agent/tasks/:id/run` — Run existing task
+- `GET /api/agent/tasks/:id` — Get task details + steps + artifacts
+- `GET /api/agent/tasks/:id/artifacts` — List artifacts
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+### Execution
+- `POST /api/agent/run` — Create + run task in one call (recommended)
+- `GET /api/agent/tools` — List available tools
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+## Environment Variables
 
-### `lib/db` (`@workspace/db`)
+- `DATABASE_URL` — PostgreSQL connection string
+- `AI_INTEGRATIONS_OPENAI_API_KEY` — Replit AI Integrations key
+- `AI_INTEGRATIONS_OPENAI_BASE_URL` — Replit AI proxy URL
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
+## Key Commands
 
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+- `pnpm --filter @workspace/api-server run dev` — Start dev server
+- `pnpm --filter @workspace/api-server run build` — Production build
+- `pnpm --filter @workspace/db run push` — Push DB schema
+- `pnpm --filter @workspace/api-spec run codegen` — Regenerate API client/zod
+- `pnpm run typecheck` — Full typecheck

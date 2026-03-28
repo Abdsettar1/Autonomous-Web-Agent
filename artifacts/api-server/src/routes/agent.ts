@@ -1,0 +1,322 @@
+import { Router, type IRouter, type Request, type Response } from "express";
+import { randomUUID } from "crypto";
+import { db } from "@workspace/db";
+import {
+  agentSessionsTable,
+  agentTasksTable,
+  agentStepsTable,
+  agentArtifactsTable,
+} from "@workspace/db";
+import { eq, desc } from "drizzle-orm";
+import { z } from "zod";
+import { createDefaultRegistry } from "../agent/tools/registry.js";
+import { MemoryManager } from "../agent/memory/manager.js";
+import { runAgent } from "../agent/executor/runner.js";
+
+const router: IRouter = Router();
+
+const CreateSessionBody = z.object({
+  title: z.string().optional(),
+});
+
+const CreateTaskBody = z.object({
+  sessionId: z.string(),
+  goal: z.string().min(1).max(10000),
+});
+
+router.post("/sessions", async (req: Request, res: Response) => {
+  const parsed = CreateSessionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request", details: parsed.error });
+    return;
+  }
+
+  const sessionId = randomUUID();
+  const [session] = await db
+    .insert(agentSessionsTable)
+    .values({
+      sessionId,
+      title: parsed.data.title ?? `Session ${new Date().toLocaleDateString()}`,
+    })
+    .returning();
+
+  res.json({ session });
+});
+
+router.get("/sessions", async (_req: Request, res: Response) => {
+  const sessions = await db
+    .select()
+    .from(agentSessionsTable)
+    .orderBy(desc(agentSessionsTable.createdAt))
+    .limit(50);
+  res.json({ sessions });
+});
+
+router.get("/sessions/:sessionId", async (req: Request, res: Response) => {
+  const { sessionId } = req.params as { sessionId: string };
+  const [session] = await db
+    .select()
+    .from(agentSessionsTable)
+    .where(eq(agentSessionsTable.sessionId, sessionId))
+    .limit(1);
+
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  const tasks = await db
+    .select()
+    .from(agentTasksTable)
+    .where(eq(agentTasksTable.sessionId, sessionId))
+    .orderBy(desc(agentTasksTable.createdAt));
+
+  res.json({ session, tasks });
+});
+
+router.post("/tasks", async (req: Request, res: Response) => {
+  const parsed = CreateTaskBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request", details: parsed.error });
+    return;
+  }
+
+  const { sessionId, goal } = parsed.data;
+
+  const [session] = await db
+    .select()
+    .from(agentSessionsTable)
+    .where(eq(agentSessionsTable.sessionId, sessionId))
+    .limit(1);
+
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  const taskId = randomUUID();
+  const [task] = await db
+    .insert(agentTasksTable)
+    .values({
+      sessionId,
+      taskId,
+      goal,
+      status: "pending",
+    })
+    .returning();
+
+  res.json({ task });
+});
+
+router.post("/tasks/:taskId/run", async (req: Request, res: Response) => {
+  const { taskId } = req.params as { taskId: string };
+
+  const [task] = await db
+    .select()
+    .from(agentTasksTable)
+    .where(eq(agentTasksTable.taskId, taskId))
+    .limit(1);
+
+  if (!task) {
+    res.status(404).json({ error: "Task not found" });
+    return;
+  }
+
+  if (task.status === "running") {
+    res.status(409).json({ error: "Task is already running" });
+    return;
+  }
+
+  const registry = createDefaultRegistry();
+  const memory = new MemoryManager(task.sessionId);
+  await memory.getAll();
+
+  try {
+    const result = await runAgent(
+      taskId,
+      task.goal,
+      registry,
+      memory,
+      (step) => {
+        req.log.info({ taskId, step }, "Agent step");
+      }
+    );
+
+    res.json({
+      success: result.success,
+      taskId,
+      result: result.result,
+      steps: result.steps,
+      artifacts: result.artifacts.map((a) => ({
+        name: a.name,
+        type: a.type,
+        contentLength: a.content.length,
+      })),
+      tokensUsed: result.tokensUsed,
+    });
+  } catch (err) {
+    await db
+      .update(agentTasksTable)
+      .set({
+        status: "failed",
+        errorMessage: err instanceof Error ? err.message : String(err),
+        updatedAt: new Date(),
+      })
+      .where(eq(agentTasksTable.taskId, taskId));
+
+    res.status(500).json({
+      error: "Task execution failed",
+      details: err instanceof Error ? err.message : String(err),
+    });
+  }
+});
+
+router.post("/run", async (req: Request, res: Response) => {
+  const parsed = CreateTaskBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request", details: parsed.error });
+    return;
+  }
+
+  const { sessionId, goal } = parsed.data;
+
+  const [session] = await db
+    .select()
+    .from(agentSessionsTable)
+    .where(eq(agentSessionsTable.sessionId, sessionId))
+    .limit(1);
+
+  if (!session) {
+    res.status(404).json({ error: "Session not found" });
+    return;
+  }
+
+  const taskId = randomUUID();
+  await db.insert(agentTasksTable).values({
+    sessionId,
+    taskId,
+    goal,
+    status: "running",
+  });
+
+  const registry = createDefaultRegistry();
+  const memory = new MemoryManager(sessionId);
+  await memory.getAll();
+
+  try {
+    const result = await runAgent(taskId, goal, registry, memory);
+
+    res.json({
+      success: result.success,
+      taskId,
+      goal,
+      result: result.result,
+      steps: result.steps,
+      artifacts: result.artifacts.map((a) => ({
+        name: a.name,
+        type: a.type,
+        contentLength: a.content.length,
+      })),
+      tokensUsed: result.tokensUsed,
+    });
+  } catch (err) {
+    await db
+      .update(agentTasksTable)
+      .set({
+        status: "failed",
+        errorMessage: err instanceof Error ? err.message : String(err),
+        updatedAt: new Date(),
+      })
+      .where(eq(agentTasksTable.taskId, taskId));
+
+    res.status(500).json({
+      error: "Agent execution failed",
+      details: err instanceof Error ? err.message : String(err),
+    });
+  }
+});
+
+router.get("/tasks/:taskId", async (req: Request, res: Response) => {
+  const { taskId } = req.params as { taskId: string };
+
+  const [task] = await db
+    .select()
+    .from(agentTasksTable)
+    .where(eq(agentTasksTable.taskId, taskId))
+    .limit(1);
+
+  if (!task) {
+    res.status(404).json({ error: "Task not found" });
+    return;
+  }
+
+  const steps = await db
+    .select()
+    .from(agentStepsTable)
+    .where(eq(agentStepsTable.taskId, taskId))
+    .orderBy(agentStepsTable.stepIndex);
+
+  const artifacts = await db
+    .select()
+    .from(agentArtifactsTable)
+    .where(eq(agentArtifactsTable.taskId, taskId));
+
+  res.json({ task, steps, artifacts });
+});
+
+router.get("/tasks/:taskId/artifacts", async (req: Request, res: Response) => {
+  const { taskId } = req.params as { taskId: string };
+
+  const artifacts = await db
+    .select()
+    .from(agentArtifactsTable)
+    .where(eq(agentArtifactsTable.taskId, taskId))
+    .orderBy(agentArtifactsTable.createdAt);
+
+  res.json({ artifacts });
+});
+
+router.get("/tasks/:taskId/artifacts/:artifactId", async (req: Request, res: Response) => {
+  const { taskId, artifactId } = req.params as { taskId: string; artifactId: string };
+
+  const [artifact] = await db
+    .select()
+    .from(agentArtifactsTable)
+    .where(eq(agentArtifactsTable.taskId, taskId))
+    .limit(1);
+
+  if (!artifact || String(artifact.id) !== artifactId) {
+    res.status(404).json({ error: "Artifact not found" });
+    return;
+  }
+
+  const contentType = getContentType(artifact.artifactType);
+  res.setHeader("Content-Type", contentType);
+  res.send(artifact.content);
+});
+
+router.get("/tools", (_req: Request, res: Response) => {
+  const registry = createDefaultRegistry();
+  const tools = registry.getAll().map((t) => ({
+    name: t.name,
+    description: t.description,
+    parameters: t.parameters,
+  }));
+  res.json({ tools, count: tools.length });
+});
+
+function getContentType(artifactType: string): string {
+  const types: Record<string, string> = {
+    html: "text/html",
+    css: "text/css",
+    javascript: "application/javascript",
+    json: "application/json",
+    markdown: "text/markdown",
+    text: "text/plain",
+    website: "text/html",
+    code: "text/plain",
+  };
+  return types[artifactType.toLowerCase()] ?? "text/plain";
+}
+
+export default router;

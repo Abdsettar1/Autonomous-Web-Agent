@@ -1,15 +1,22 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
-  description: API specification
+  version: 1.0.0
+  description: Zanix AI Agent API - Autonomous web agent capable of browsing, searching, coding, and building websites
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: agent
+    description: AI Agent operations
+  - name: sessions
+    description: Agent session management
+  - name: tasks
+    description: Agent task management
+  - name: tools
+    description: Available agent tools
 paths:
   /healthz:
     get:
@@ -24,6 +31,192 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /agent/sessions:
+    post:
+      operationId: createSession
+      tags: [sessions]
+      summary: Create a new agent session
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSessionRequest"
+      responses:
+        "200":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List all sessions
+      responses:
+        "200":
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsListResponse"
+  /agent/sessions/{sessionId}:
+    get:
+      operationId: getSession
+      tags: [sessions]
+      summary: Get session details with tasks
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Session details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionDetailResponse"
+        "404":
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agent/tasks:
+    post:
+      operationId: createTask
+      tags: [tasks]
+      summary: Create a task (without running it)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskRequest"
+      responses:
+        "200":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskResponse"
+  /agent/tasks/{taskId}:
+    get:
+      operationId: getTask
+      tags: [tasks]
+      summary: Get task details with steps and artifacts
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskDetailResponse"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agent/tasks/{taskId}/run:
+    post:
+      operationId: runTask
+      tags: [tasks]
+      summary: Run an existing task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task execution result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResult"
+        "404":
+          description: Task not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Task already running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agent/tasks/{taskId}/artifacts:
+    get:
+      operationId: listArtifacts
+      tags: [tasks]
+      summary: List artifacts for a task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Task artifacts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArtifactsListResponse"
+  /agent/run:
+    post:
+      operationId: runAgent
+      tags: [agent]
+      summary: Create and immediately run a task
+      description: Convenience endpoint that creates a task and runs it in one call
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskRequest"
+      responses:
+        "200":
+          description: Agent execution result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResult"
+        "404":
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Execution failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /agent/tools:
+    get:
+      operationId: listTools
+      tags: [tools]
+      summary: List all available agent tools
+      responses:
+        "200":
+          description: Available tools
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ToolsListResponse"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +226,291 @@ components:
           type: string
       required:
         - status
-
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          type: string
+      required:
+        - error
+    CreateSessionRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Optional title for the session
+    SessionResponse:
+      type: object
+      properties:
+        session:
+          $ref: "#/components/schemas/AgentSession"
+      required:
+        - session
+    SessionsListResponse:
+      type: object
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentSession"
+      required:
+        - sessions
+    SessionDetailResponse:
+      type: object
+      properties:
+        session:
+          $ref: "#/components/schemas/AgentSession"
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentTask"
+      required:
+        - session
+        - tasks
+    CreateTaskRequest:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          description: ID of the session
+        goal:
+          type: string
+          description: The task goal or instruction for the agent
+      required:
+        - sessionId
+        - goal
+    TaskResponse:
+      type: object
+      properties:
+        task:
+          $ref: "#/components/schemas/AgentTask"
+      required:
+        - task
+    TaskDetailResponse:
+      type: object
+      properties:
+        task:
+          $ref: "#/components/schemas/AgentTask"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentStep"
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentArtifact"
+      required:
+        - task
+        - steps
+        - artifacts
+    RunResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        taskId:
+          type: string
+        goal:
+          type: string
+        result:
+          type: string
+          description: Final result text from the agent
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepSummary"
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArtifactSummary"
+        tokensUsed:
+          type: integer
+      required:
+        - success
+        - taskId
+        - result
+        - steps
+        - artifacts
+        - tokensUsed
+    ArtifactsListResponse:
+      type: object
+      properties:
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentArtifact"
+      required:
+        - artifacts
+    ToolsListResponse:
+      type: object
+      properties:
+        tools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolInfo"
+        count:
+          type: integer
+      required:
+        - tools
+        - count
+    AgentSession:
+      type: object
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: string
+        title:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sessionId
+        - createdAt
+        - updatedAt
+    AgentTask:
+      type: object
+      properties:
+        id:
+          type: integer
+        sessionId:
+          type: string
+        taskId:
+          type: string
+        goal:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, completed, failed, cancelled]
+        result:
+          type: string
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - id
+        - sessionId
+        - taskId
+        - goal
+        - status
+        - createdAt
+        - updatedAt
+    AgentStep:
+      type: object
+      properties:
+        id:
+          type: integer
+        taskId:
+          type: string
+        stepIndex:
+          type: integer
+        stepType:
+          type: string
+        thought:
+          type: string
+          nullable: true
+        toolName:
+          type: string
+          nullable: true
+        toolInput:
+          type: object
+          nullable: true
+        toolOutput:
+          type: object
+          nullable: true
+        observation:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - taskId
+        - stepIndex
+        - stepType
+        - createdAt
+    AgentArtifact:
+      type: object
+      properties:
+        id:
+          type: integer
+        taskId:
+          type: string
+        artifactType:
+          type: string
+        name:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - taskId
+        - artifactType
+        - name
+        - content
+        - createdAt
+    StepSummary:
+      type: object
+      properties:
+        thought:
+          type: string
+        toolName:
+          type: string
+        toolInput:
+          type: object
+        observation:
+          type: string
+      required:
+        - thought
+        - toolName
+        - toolInput
+        - observation
+    ArtifactSummary:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        contentLength:
+          type: integer
+      required:
+        - name
+        - type
+        - contentLength
+    ToolInfo:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        parameters:
+          type: object
+      required:
+        - name
+        - description
+        - parameters
