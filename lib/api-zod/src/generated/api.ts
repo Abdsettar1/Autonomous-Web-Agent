@@ -260,3 +260,106 @@ export const ListToolsResponse = zod.object({
   ),
   count: zod.number(),
 });
+
+/**
+ * Decomposes a complex goal into parallel sub-tasks, spawns specialized sub-agents, runs them in parallel, and returns synthesized final answer. Blocks until complete.
+ * @summary Run multi-agent orchestration (synchronous)
+ */
+export const orchestrateSyncBodyGoalMax = 20000;
+
+export const orchestrateSyncBodyMaxAgentsDefault = 4;
+export const orchestrateSyncBodyMaxAgentsMax = 6;
+
+export const OrchestrateSyncBody = zod.object({
+  sessionId: zod.string().uuid(),
+  goal: zod.string().min(1).max(orchestrateSyncBodyGoalMax),
+  maxAgents: zod
+    .number()
+    .min(1)
+    .max(orchestrateSyncBodyMaxAgentsMax)
+    .default(orchestrateSyncBodyMaxAgentsDefault),
+});
+
+export const OrchestrateSyncResponse = zod.object({
+  success: zod.boolean().optional(),
+  orchestrationId: zod.string().optional(),
+  goal: zod.string().optional(),
+  strategy: zod.string().optional(),
+  subAgentCount: zod.number().optional(),
+  finalAnswer: zod.string().optional(),
+  executionTimeMs: zod.number().optional(),
+  totalTokensUsed: zod.number().optional(),
+  subResults: zod
+    .array(
+      zod.object({
+        specialization: zod
+          .enum([
+            "researcher",
+            "coder",
+            "builder",
+            "analyst",
+            "fetcher",
+            "writer",
+            "generalist",
+          ])
+          .optional(),
+        subGoal: zod.string().optional(),
+        success: zod.boolean().optional(),
+        stepsCount: zod.number().optional(),
+        artifactsCount: zod.number().optional(),
+        resultPreview: zod.string().optional(),
+      }),
+    )
+    .optional(),
+});
+
+/**
+ * Starts orchestration in background. Poll GET /agent/orchestrations/:id for results.
+ * @summary Start multi-agent orchestration (async, fire-and-forget)
+ */
+export const orchestrateAsyncBodyGoalMax = 20000;
+
+export const orchestrateAsyncBodyMaxAgentsDefault = 4;
+export const orchestrateAsyncBodyMaxAgentsMax = 6;
+
+export const OrchestrateAsyncBody = zod.object({
+  sessionId: zod.string().uuid(),
+  goal: zod.string().min(1).max(orchestrateAsyncBodyGoalMax),
+  maxAgents: zod
+    .number()
+    .min(1)
+    .max(orchestrateAsyncBodyMaxAgentsMax)
+    .default(orchestrateAsyncBodyMaxAgentsDefault),
+});
+
+export const OrchestrateAsyncResponse = zod.object({
+  orchestrationId: zod.string().optional(),
+  status: zod.string().optional(),
+  message: zod.string().optional(),
+});
+
+/**
+ * @summary List all orchestration runs
+ */
+export const ListOrchestrationsResponse = zod.object({
+  orchestrations: zod.array(zod.object({}).passthrough()).optional(),
+});
+
+/**
+ * @summary Get orchestration status and sub-agent results
+ */
+export const GetOrchestrationParams = zod.object({
+  orchestrationId: zod.coerce.string(),
+});
+
+export const GetOrchestrationResponse = zod.object({
+  orchestration: zod.object({}).passthrough().optional(),
+  subAgents: zod.array(zod.object({}).passthrough()).optional(),
+  progress: zod
+    .object({
+      total: zod.number().optional(),
+      completed: zod.number().optional(),
+      status: zod.string().optional(),
+    })
+    .optional(),
+});

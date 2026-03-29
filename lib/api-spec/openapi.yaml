@@ -17,6 +17,8 @@ tags:
     description: Agent task management
   - name: tools
     description: Available agent tools
+  - name: orchestration
+    description: Multi-agent parallel orchestration
 paths:
   /healthz:
     get:
@@ -217,6 +219,108 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ToolsListResponse"
+  /agent/orchestrate/sync:
+    post:
+      operationId: orchestrateSync
+      tags: [orchestration]
+      summary: Run multi-agent orchestration (synchronous)
+      description: Decomposes a complex goal into parallel sub-tasks, spawns specialized sub-agents, runs them in parallel, and returns synthesized final answer. Blocks until complete.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrchestrationRequest"
+      responses:
+        "200":
+          description: Orchestration completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrchestrationResult"
+        "400":
+          description: Invalid request
+        "404":
+          description: Session not found
+  /agent/orchestrate:
+    post:
+      operationId: orchestrateAsync
+      tags: [orchestration]
+      summary: Start multi-agent orchestration (async, fire-and-forget)
+      description: Starts orchestration in background. Poll GET /agent/orchestrations/:id for results.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrchestrationRequest"
+      responses:
+        "200":
+          description: Orchestration started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orchestrationId:
+                    type: string
+                  status:
+                    type: string
+                  message:
+                    type: string
+  /agent/orchestrations:
+    get:
+      operationId: listOrchestrations
+      tags: [orchestration]
+      summary: List all orchestration runs
+      responses:
+        "200":
+          description: Orchestration list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orchestrations:
+                    type: array
+                    items:
+                      type: object
+  /agent/orchestrations/{orchestrationId}:
+    get:
+      operationId: getOrchestration
+      tags: [orchestration]
+      summary: Get orchestration status and sub-agent results
+      parameters:
+        - name: orchestrationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Orchestration details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orchestration:
+                    type: object
+                  subAgents:
+                    type: array
+                    items:
+                      type: object
+                  progress:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      completed:
+                        type: integer
+                      status:
+                        type: string
+        "404":
+          description: Orchestration not found
 components:
   schemas:
     HealthStatus:
@@ -514,3 +618,60 @@ components:
         - name
         - description
         - parameters
+    OrchestrationRequest:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        goal:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        maxAgents:
+          type: integer
+          minimum: 1
+          maximum: 6
+          default: 4
+      required:
+        - sessionId
+        - goal
+    SubAgentSummary:
+      type: object
+      properties:
+        specialization:
+          type: string
+          enum: [researcher, coder, builder, analyst, fetcher, writer, generalist]
+        subGoal:
+          type: string
+        success:
+          type: boolean
+        stepsCount:
+          type: integer
+        artifactsCount:
+          type: integer
+        resultPreview:
+          type: string
+    OrchestrationResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        orchestrationId:
+          type: string
+        goal:
+          type: string
+        strategy:
+          type: string
+        subAgentCount:
+          type: integer
+        finalAnswer:
+          type: string
+        executionTimeMs:
+          type: integer
+        totalTokensUsed:
+          type: integer
+        subResults:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubAgentSummary"

@@ -149,3 +149,81 @@ export interface ToolsListResponse {
   tools: ToolInfo[];
   count: number;
 }
+
+export interface OrchestrationRequest {
+  sessionId: string;
+  /**
+   * @minLength 1
+   * @maxLength 20000
+   */
+  goal: string;
+  /**
+   * @minimum 1
+   * @maximum 6
+   */
+  maxAgents?: number;
+}
+
+export type SubAgentSummarySpecialization =
+  (typeof SubAgentSummarySpecialization)[keyof typeof SubAgentSummarySpecialization];
+
+export const SubAgentSummarySpecialization = {
+  researcher: "researcher",
+  coder: "coder",
+  builder: "builder",
+  analyst: "analyst",
+  fetcher: "fetcher",
+  writer: "writer",
+  generalist: "generalist",
+} as const;
+
+export interface SubAgentSummary {
+  specialization?: SubAgentSummarySpecialization;
+  subGoal?: string;
+  success?: boolean;
+  stepsCount?: number;
+  artifactsCount?: number;
+  resultPreview?: string;
+}
+
+export interface OrchestrationResult {
+  success?: boolean;
+  orchestrationId?: string;
+  goal?: string;
+  strategy?: string;
+  subAgentCount?: number;
+  finalAnswer?: string;
+  executionTimeMs?: number;
+  totalTokensUsed?: number;
+  subResults?: SubAgentSummary[];
+}
+
+export type OrchestrateAsync200 = {
+  orchestrationId?: string;
+  status?: string;
+  message?: string;
+};
+
+export type ListOrchestrations200OrchestrationsItem = {
+  [key: string]: unknown;
+};
+
+export type ListOrchestrations200 = {
+  orchestrations?: ListOrchestrations200OrchestrationsItem[];
+};
+
+export type GetOrchestration200Orchestration = { [key: string]: unknown };
+
+export type GetOrchestration200SubAgentsItem = { [key: string]: unknown };
+
+export type GetOrchestration200Progress = {
+  total?: number;
+  completed?: number;
+  status?: string;
+};
+
+export type GetOrchestration200 = {
+  orchestration?: GetOrchestration200Orchestration;
+  subAgents?: GetOrchestration200SubAgentsItem[];
+  progress?: GetOrchestration200Progress;
+};

@@ -2,8 +2,7 @@ import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { subAgentRunsTable, sharedMemoryBusTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { createDefaultRegistry } from "../tools/registry.js";
-import type { ToolRegistry } from "../tools/registry.js";
+import { createDefaultRegistry, ToolRegistry } from "../tools/registry.js";
 import { logger } from "../../lib/logger.js";
 
 const openai = new OpenAI({

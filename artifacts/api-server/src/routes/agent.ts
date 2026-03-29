@@ -426,10 +426,12 @@ router.get("/orchestrations", async (_req: Request, res: Response) => {
 });
 
 router.get("/orchestrations/:id", async (req: Request, res: Response) => {
+  const orchId = String(req.params["id"] ?? "");
+
   const [orchestration] = await db
     .select()
     .from(orchestrationsTable)
-    .where(eq(orchestrationsTable.orchestrationId, req.params["id"] ?? ""))
+    .where(eq(orchestrationsTable.orchestrationId, orchId))
     .limit(1);
 
   if (!orchestration) {
@@ -440,7 +442,7 @@ router.get("/orchestrations/:id", async (req: Request, res: Response) => {
   const subAgents = await db
     .select()
     .from(subAgentRunsTable)
-    .where(eq(subAgentRunsTable.orchestrationId, req.params["id"] ?? ""))
+    .where(eq(subAgentRunsTable.orchestrationId, orchId))
     .orderBy(subAgentRunsTable.subTaskIndex);
 
   res.json({

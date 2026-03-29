@@ -21,7 +21,12 @@ import type {
   CreateSessionRequest,
   CreateTaskRequest,
   ErrorResponse,
+  GetOrchestration200,
   HealthStatus,
+  ListOrchestrations200,
+  OrchestrateAsync200,
+  OrchestrationRequest,
+  OrchestrationResult,
   RunResult,
   SessionDetailResponse,
   SessionResponse,
@@ -844,6 +849,350 @@ export function useListTools<
   request?: SecondParameter<typeof customFetch>;
 }): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getListToolsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Decomposes a complex goal into parallel sub-tasks, spawns specialized sub-agents, runs them in parallel, and returns synthesized final answer. Blocks until complete.
+ * @summary Run multi-agent orchestration (synchronous)
+ */
+export const getOrchestrateSyncUrl = () => {
+  return `/api/agent/orchestrate/sync`;
+};
+
+export const orchestrateSync = async (
+  orchestrationRequest: OrchestrationRequest,
+  options?: RequestInit,
+): Promise<OrchestrationResult> => {
+  return customFetch<OrchestrationResult>(getOrchestrateSyncUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(orchestrationRequest),
+  });
+};
+
+export const getOrchestrateSyncMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orchestrateSync>>,
+    TError,
+    { data: BodyType<OrchestrationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof orchestrateSync>>,
+  TError,
+  { data: BodyType<OrchestrationRequest> },
+  TContext
+> => {
+  const mutationKey = ["orchestrateSync"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof orchestrateSync>>,
+    { data: BodyType<OrchestrationRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return orchestrateSync(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrchestrateSyncMutationResult = NonNullable<
+  Awaited<ReturnType<typeof orchestrateSync>>
+>;
+export type OrchestrateSyncMutationBody = BodyType<OrchestrationRequest>;
+export type OrchestrateSyncMutationError = ErrorType<void>;
+
+/**
+ * @summary Run multi-agent orchestration (synchronous)
+ */
+export const useOrchestrateSync = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orchestrateSync>>,
+    TError,
+    { data: BodyType<OrchestrationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof orchestrateSync>>,
+  TError,
+  { data: BodyType<OrchestrationRequest> },
+  TContext
+> => {
+  return useMutation(getOrchestrateSyncMutationOptions(options));
+};
+
+/**
+ * Starts orchestration in background. Poll GET /agent/orchestrations/:id for results.
+ * @summary Start multi-agent orchestration (async, fire-and-forget)
+ */
+export const getOrchestrateAsyncUrl = () => {
+  return `/api/agent/orchestrate`;
+};
+
+export const orchestrateAsync = async (
+  orchestrationRequest: OrchestrationRequest,
+  options?: RequestInit,
+): Promise<OrchestrateAsync200> => {
+  return customFetch<OrchestrateAsync200>(getOrchestrateAsyncUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(orchestrationRequest),
+  });
+};
+
+export const getOrchestrateAsyncMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orchestrateAsync>>,
+    TError,
+    { data: BodyType<OrchestrationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof orchestrateAsync>>,
+  TError,
+  { data: BodyType<OrchestrationRequest> },
+  TContext
+> => {
+  const mutationKey = ["orchestrateAsync"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof orchestrateAsync>>,
+    { data: BodyType<OrchestrationRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return orchestrateAsync(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrchestrateAsyncMutationResult = NonNullable<
+  Awaited<ReturnType<typeof orchestrateAsync>>
+>;
+export type OrchestrateAsyncMutationBody = BodyType<OrchestrationRequest>;
+export type OrchestrateAsyncMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Start multi-agent orchestration (async, fire-and-forget)
+ */
+export const useOrchestrateAsync = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orchestrateAsync>>,
+    TError,
+    { data: BodyType<OrchestrationRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof orchestrateAsync>>,
+  TError,
+  { data: BodyType<OrchestrationRequest> },
+  TContext
+> => {
+  return useMutation(getOrchestrateAsyncMutationOptions(options));
+};
+
+/**
+ * @summary List all orchestration runs
+ */
+export const getListOrchestrationsUrl = () => {
+  return `/api/agent/orchestrations`;
+};
+
+export const listOrchestrations = async (
+  options?: RequestInit,
+): Promise<ListOrchestrations200> => {
+  return customFetch<ListOrchestrations200>(getListOrchestrationsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListOrchestrationsQueryKey = () => {
+  return [`/api/agent/orchestrations`] as const;
+};
+
+export const getListOrchestrationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listOrchestrations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOrchestrations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListOrchestrationsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listOrchestrations>>
+  > = ({ signal }) => listOrchestrations({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listOrchestrations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListOrchestrationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listOrchestrations>>
+>;
+export type ListOrchestrationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all orchestration runs
+ */
+
+export function useListOrchestrations<
+  TData = Awaited<ReturnType<typeof listOrchestrations>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listOrchestrations>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListOrchestrationsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get orchestration status and sub-agent results
+ */
+export const getGetOrchestrationUrl = (orchestrationId: string) => {
+  return `/api/agent/orchestrations/${orchestrationId}`;
+};
+
+export const getOrchestration = async (
+  orchestrationId: string,
+  options?: RequestInit,
+): Promise<GetOrchestration200> => {
+  return customFetch<GetOrchestration200>(
+    getGetOrchestrationUrl(orchestrationId),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetOrchestrationQueryKey = (orchestrationId: string) => {
+  return [`/api/agent/orchestrations/${orchestrationId}`] as const;
+};
+
+export const getGetOrchestrationQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOrchestration>>,
+  TError = ErrorType<void>,
+>(
+  orchestrationId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOrchestration>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetOrchestrationQueryKey(orchestrationId);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOrchestration>>
+  > = ({ signal }) =>
+    getOrchestration(orchestrationId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!orchestrationId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOrchestration>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOrchestrationQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOrchestration>>
+>;
+export type GetOrchestrationQueryError = ErrorType<void>;
+
+/**
+ * @summary Get orchestration status and sub-agent results
+ */
+
+export function useGetOrchestration<
+  TData = Awaited<ReturnType<typeof getOrchestration>>,
+  TError = ErrorType<void>,
+>(
+  orchestrationId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getOrchestration>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOrchestrationQueryOptions(
+    orchestrationId,
+    options,
+  );
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
