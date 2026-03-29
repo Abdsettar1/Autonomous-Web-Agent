@@ -5,6 +5,40 @@
  * Zanix AI Agent API - Autonomous web agent capable of browsing, searching, coding, and building websites
  * OpenAPI spec version: 1.0.0
  */
+export interface RegisterRequest {
+  email: string;
+  /** @minLength 8 */
+  password: string;
+  name: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export type AuthResponseUserPlan =
+  (typeof AuthResponseUserPlan)[keyof typeof AuthResponseUserPlan];
+
+export const AuthResponseUserPlan = {
+  free: "free",
+  pro: "pro",
+  enterprise: "enterprise",
+} as const;
+
+export type AuthResponseUser = {
+  id: number;
+  email: string;
+  name: string;
+  plan: AuthResponseUserPlan;
+  createdAt?: string;
+};
+
+export interface AuthResponse {
+  user: AuthResponseUser;
+  token?: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
